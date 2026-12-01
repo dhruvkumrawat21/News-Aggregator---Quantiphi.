@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const cors = require('cors');
 const morgan = require('morgan');
 const env = require('./config/env');
@@ -35,6 +37,16 @@ app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/chat', chatRoutes);
+
+// Serve built frontend in production when client/dist exists
+const clientDistDir = path.resolve(__dirname, '../client/dist');
+if (env.nodeEnv === 'production' && fs.existsSync(clientDistDir)) {
+  app.use(express.static(clientDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);
