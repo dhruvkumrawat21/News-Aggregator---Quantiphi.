@@ -1,5 +1,4 @@
-const axios = require('axios');
-const env = require('../config/env');
+const { generateCompletion } = require('./aiClient');
 const newsService = require('./newsService');
 const storeService = require('./storeService');
 
@@ -121,49 +120,26 @@ async function generateChatResponse({ message, userId = 'default-user' }) {
     storeService.getHistory(userId),
   ]);
 
-  if (env.openaiApiKey) {
-    try {
-      const { topArticles } = findMatchingArticles(message, articles);
-      const contextBlock = topArticles
-        .map((a, i) => `[${i + 1}] (${a.category}) ${a.title} - ${a.source}: ${a.description}`)
-        .join('\n');
+  const { topArticles } = findMatchingArticles(message, articles);
+  const contextBlock = topArticles
+    .map((a, i) => `[${i + 1}] (${a.category}) ${a.title} - ${a.source}: ${a.description}`)
+    .join('\n');
 
-      const resp = await axios.post(
-        'https://api.openai.com/v1/chat/completions',
-        {
-          model: 'gpt-4o-mini',
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are NewsHub AI Assistant. Answer concisely using ONLY the provided news articles context. Cite article titles clearly.',
-            },
-            {
-              role: 'user',
-              content: `News Context:\n${contextBlock}\n\nUser Question: ${message}`,
-            },
-          ],
-          temperature: 0.4,
-          max_tokens: 300,
-        },
-        {
-          headers: { Authorization: `Bearer ${env.openaiApiKey}` },
-          timeout: 8000,
-        }
-      );
+  const aiReply = await generateCompletion({
+    systemPrompt:
+      'You are NewsHub AI Assistant. Answer concisely using ONLY the provided news articles context. Highlight key points clearly.',
+    userPrompt: `News Context:\n${contextBlock}\n\nUser Question: ${message}`,
+    maxTokens: 320,
+    temperature: 0.4,
+  });
 
-      const aiText = resp.data?.choices?.[0]?.message?.content?.trim();
-      if (aiText) {
-        return {
-          reply: aiText,
-          citations: topArticles.slice(0, 3),
-          mode: 'ai',
-          provider: 'OpenAI',
-        };
-      }
-    } catch (err) {
-      console.warn(`[ChatService] OpenAI chat failed (${err.message}). Using contextual fallback.`);
-    }
+  if (aiReply?.text) {
+    return {
+      reply: aiReply.text,
+      citations: topArticles.slice(0, 3),
+      mode: 'ai',
+      provider: aiReply.provider,
+    };
   }
 
   const fallback = buildRuleBasedReply(message, articles, bookmarks, history);

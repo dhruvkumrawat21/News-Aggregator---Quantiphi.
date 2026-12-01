@@ -74,8 +74,10 @@ Copy `.env.example` to `.env` (or `server/.env`) and optionally add your keys:
 ```env
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/newshub
+NEWSDATA_API_KEY=
 GNEWS_API_KEY=
 NEWS_API_KEY=
+GEMINI_API_KEY=
 OPENAI_API_KEY=
 ```
 > **Note:** Leaving keys blank runs NewsHub cleanly in **Demo Mode** with local persistence fallback.

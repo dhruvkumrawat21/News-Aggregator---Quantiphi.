@@ -1,5 +1,4 @@
-const axios = require('axios');
-const env = require('../config/env');
+const { generateCompletion } = require('./aiClient');
 
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by',
@@ -96,47 +95,36 @@ function shortenSentence(sentence, maxLen = 190) {
   return `${(lastSpace > 80 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\-]+$/, '')}...`;
 }
 
-async function summarizeWithOpenAI(article) {
+async function summarizeWithAI(article) {
   const prompt = `Summarize the following news article into exactly 3 concise bullet points (plain sentences, no leading symbols or numbering). Keep each bullet under 30 words.\n\nTitle: ${article.title}\nDescription: ${article.description}\nContent: ${article.content}`;
-  const resp = await axios.post(
-    'https://api.openai.com/v1/chat/completions',
-    {
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: 'You are a concise news editor. Output 3 bullet lines only.' },
-        { role: 'user', content: prompt },
-      ],
-      temperature: 0.3,
-      max_tokens: 220,
-    },
-    {
-      headers: { Authorization: `Bearer ${env.openaiApiKey}` },
-      timeout: 8000,
-    }
-  );
-  const raw = resp.data?.choices?.[0]?.message?.content || '';
-  const bullets = raw
+  const res = await generateCompletion({
+    systemPrompt: 'You are a concise news editor. Output exactly 3 plain bullet sentences, one per line.',
+    userPrompt: prompt,
+    maxTokens: 220,
+    temperature: 0.3,
+  });
+
+  if (!res?.text) return null;
+  const bullets = res.text
     .split('\n')
     .map((line) => line.replace(/^[-*•\d.)\s]+/, '').trim())
     .filter(Boolean)
     .slice(0, 3);
-  if (bullets.length === 3) return bullets;
-  throw new Error('Unexpected AI response format');
+  if (bullets.length === 3) {
+    return { bullets, provider: res.provider, model: res.model };
+  }
+  return null;
 }
 
 async function summarizeArticle(article) {
-  if (env.openaiApiKey) {
-    try {
-      const bullets = await summarizeWithOpenAI(article);
-      return {
-        bullets,
-        mode: 'ai',
-        provider: 'OpenAI',
-        note: 'Generated via OpenAI API.',
-      };
-    } catch (err) {
-      console.warn(`[SummarizerService] OpenAI failed (${err.message}). Using extractive fallback.`);
-    }
+  const aiResult = await summarizeWithAI(article);
+  if (aiResult) {
+    return {
+      bullets: aiResult.bullets,
+      mode: 'ai',
+      provider: aiResult.provider,
+      note: `Generated via ${aiResult.provider} (${aiResult.model}).`,
+    };
   }
 
   const bullets = extractiveSummarize(article);
@@ -144,7 +132,7 @@ async function summarizeArticle(article) {
     bullets,
     mode: 'extractive-fallback',
     provider: 'Extractive NLP Scorer',
-    note: 'Generated locally via deterministic extractive summarization (no external AI API key configured).',
+    note: 'Generated locally via deterministic extractive summarization.',
   };
 }
 

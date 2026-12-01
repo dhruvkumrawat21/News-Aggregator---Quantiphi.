@@ -54,6 +54,32 @@ function inferCategoryFromText(text = '') {
   return 'World';
 }
 
+function normalizeNewsDataArticle(item) {
+  const rawCategories = Array.isArray(item.category) ? item.category : [];
+  const mappedHint = rawCategories.find((c) => c && c.toLowerCase() !== 'top' && c.toLowerCase() !== 'other');
+  const textForCategory = `${item.title || ''} ${item.description || ''}`;
+  const category = mappedHint ? normalizeCategory(mappedHint) : inferCategoryFromText(textForCategory);
+
+  const rawContent = item.content && !/ONLY AVAILABLE IN/i.test(item.content) ? item.content : '';
+  const description = item.description || item.title || '';
+  const content = rawContent || description;
+
+  return {
+    id: makeStableId('newsdata', item.article_id || item.link || item.title),
+    title: item.title || 'Untitled Story',
+    description,
+    content,
+    url: item.link || '',
+    imageUrl: item.image_url || '',
+    source: item.source_name || item.source_id || 'NewsData',
+    author: Array.isArray(item.creator) && item.creator[0] ? item.creator[0] : item.source_name || 'Wire Desk',
+    category,
+    publishedAt: item.pubDate ? new Date(item.pubDate.replace(' ', 'T') + 'Z').toISOString() : new Date().toISOString(),
+    readTime: estimateReadTime(content),
+    isDemo: false,
+  };
+}
+
 function normalizeGNewsArticle(item, categoryHint) {
   const textForCategory = `${item.title || ''} ${item.description || ''}`;
   const category = categoryHint && categoryHint !== 'All'
@@ -118,7 +144,38 @@ async function fetchLiveArticles() {
     return { articles: liveCache.articles, mode: 'live', provider: liveCache.provider };
   }
 
-  // Prefer GNews if configured, else NewsAPI
+  // Prefer NewsData.io if configured, then GNews, then NewsAPI
+  if (env.newsdataApiKey) {
+    try {
+      const firstResp = await axios.get('https://newsdata.io/api/1/latest', {
+        params: { apikey: env.newsdataApiKey, language: 'en' },
+        timeout: 7000,
+      });
+      let rawResults = firstResp.data?.results || [];
+      if (firstResp.data?.nextPage && rawResults.length > 0) {
+        try {
+          const secondResp = await axios.get('https://newsdata.io/api/1/latest', {
+            params: { apikey: env.newsdataApiKey, language: 'en', page: firstResp.data.nextPage },
+            timeout: 7000,
+          });
+          rawResults = rawResults.concat(secondResp.data?.results || []);
+        } catch {
+          // Keep page 1 results if page 2 fails
+        }
+      }
+      const normalized = rawResults
+        .filter((a) => a && a.title)
+        .map((a) => normalizeNewsDataArticle(a));
+      const deduped = deduplicateArticles(normalized);
+      if (deduped.length > 0) {
+        liveCache = { articles: deduped, fetchedAt: now, provider: 'NewsData.io' };
+        return { articles: deduped, mode: 'live', provider: 'NewsData.io' };
+      }
+    } catch (err) {
+      console.warn(`[NewsService] NewsData.io failed (${err.message}). Falling back.`);
+    }
+  }
+
   if (env.gnewsApiKey) {
     try {
       const resp = await axios.get('https://gnews.io/api/v4/top-headlines', {

@@ -10,6 +10,7 @@ module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   mongoUri: process.env.MONGO_URI || '',
+  newsdataApiKey: process.env.NEWSDATA_API_KEY || '',
   gnewsApiKey: process.env.GNEWS_API_KEY || '',
   newsApiKey: process.env.NEWS_API_KEY || '',
   openaiApiKey: process.env.OPENAI_API_KEY || '',

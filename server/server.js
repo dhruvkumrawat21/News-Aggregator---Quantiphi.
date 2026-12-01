@@ -20,8 +20,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
 
 app.get('/api/health', (_req, res) => {
-  const hasNewsApi = Boolean(env.gnewsApiKey || env.newsApiKey);
-  const hasAiApi = Boolean(env.openaiApiKey || env.geminiApiKey);
+  const hasNewsApi = Boolean(env.newsdataApiKey || env.gnewsApiKey || env.newsApiKey);
+  const hasAiApi = Boolean(env.geminiApiKey || env.openaiApiKey);
   res.json({
     success: true,
     status: 'ok',
@@ -55,7 +55,11 @@ async function startServer() {
   await connectDB();
   app.listen(env.port, () => {
     console.log(`[Server] NewsHub API running at http://localhost:${env.port}`);
-    console.log(`[Server] Mode: ${env.gnewsApiKey || env.newsApiKey ? 'Live News API' : 'Demo News Feed'}`);
+    console.log(
+      `[Server] Mode: ${
+        env.newsdataApiKey || env.gnewsApiKey || env.newsApiKey ? 'Live News API' : 'Demo News Feed'
+      }`
+    );
   });
 }
 
