@@ -11,12 +11,12 @@ A full-stack **MERN** (MongoDB, Express, React, Node.js) news aggregation platfo
 3. **Infinite Scroll & Backend Pagination**: `IntersectionObserver`-driven progressive loading backed by `page` and `limit` parameters with strict ID/title deduplication.
 4. **Distraction-Free Reading Mode**: Clicking any article opens a reading modal with hero media, author, source, published date, full content, **Bookmark**, **Add to Reading History**, and **Summarize** controls.
 5. **Persistent Bookmarks & Reading History**: Persisted in **MongoDB** via Mongoose when configured, with automatic **local JSON + `localStorage` fallback** so bookmarks and history survive page refreshes even without a database connection. History prevents duplicate entries by upserting on `articleId` and refreshing `viewedAt`.
-6. **3-Bullet Summarization Engine**: Every article card and reading modal includes a **Summarize** button that sends article text to `POST /api/news/:id/summarize`. Uses OpenAI when `OPENAI_API_KEY` is configured, or a deterministic extractive NLP sentence-scoring fallback (`Extractive Summary (Demo Fallback)`) — transparently labeled without faking external AI calls.
+6. **3-Bullet Summarization Engine**: Every article card and reading modal includes a **Summarize** button that sends article text to `POST /api/news/:id/summarize`. Uses Gemini (`GEMINI_API_KEY`) or OpenAI (`OPENAI_API_KEY`) when configured, or a deterministic extractive NLP sentence-scoring fallback (`Extractive Summary (Demo Fallback)`) — transparently labeled without faking external AI calls.
 7. **Chatbot-Inspired Features**:
    - **AI News Assistant (`POST /api/chat`)**: Interactive chat interface with suggested prompts (`"What are today's major technology trends?"`, `"Summarize the latest business news."`) that answers using real articles from the feed and cites clickable stories.
    - **Personalized Recommendations (`GET /api/recommendations`)**: Scores unread articles based on category affinity derived from bookmarks (weight `3`) and reading history (weight `2` + recency decay), displayed in the **Recommended For You** section.
 8. **Debounced Search**: Real-time debounced search across titles, descriptions, categories, and sources with clear empty states.
-9. **Zero-Config Demo Mode**: Ships with 24 realistic articles across 7 categories and runs seamlessly without external API keys or MongoDB. Supports **GNews API** and **NewsAPI** when keys are provided in `.env`.
+9. **Zero-Config Demo Mode**: Ships with 24 realistic articles across 7 categories and runs seamlessly without external API keys or MongoDB. Supports **NewsData.io**, **GNews API**, and **NewsAPI** when keys are provided in `.env`.
 
 ---
 
@@ -39,9 +39,10 @@ Quantiphi/
 │   ├── models/                # Mongoose schemas (Article, Bookmark, History)
 │   ├── routes/                # Express route definitions
 │   ├── services/
-│   │   ├── newsService.js           # GNews / NewsAPI aggregation + normalization
+│   │   ├── aiClient.js              # Shared Gemini / OpenAI completion client
+│   │   ├── newsService.js           # NewsData.io / GNews / NewsAPI aggregation + normalization
 │   │   ├── storeService.js          # MongoDB / local JSON persistence abstraction
-│   │   ├── summarizerService.js     # OpenAI / deterministic extractive summarizer
+│   │   ├── summarizerService.js     # AI / deterministic extractive summarizer
 │   │   ├── recommendationService.js # Category affinity scoring engine
 │   │   └── chatService.js           # Contextual news assistant
 │   └── server.js
